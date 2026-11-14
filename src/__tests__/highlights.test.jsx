@@ -155,23 +155,23 @@ describe('Current lesson highlight', () => {
 })
 
 describe('Interval update', () => {
-  it('case 6: period 4 is current at 10:30', async () => {
+  it('case 6: period 2 is current at 8:50', async () => {
     vi.useFakeTimers()
-    // Sunday has lessons in both periods 3 and 4.
-    // 10:30 = 630 min - that's when period 4 starts
-    vi.setSystemTime(createDate(2026, 9, 11, 10, 30, 0))
+    // Sunday has lessons in both periods 1 and 2.
+    // 8:50 = 530 min - that's when period 2 starts
+    vi.setSystemTime(createDate(2026, 9, 11, 8, 50))
     
     const { container } = render(<App />)
     
     // Wait for initial render
     await advanceAndRender(container)
     
-    // Period 4 should have now at 10:30 (start of period 4)
-    let td = container.querySelector('td.lesson[data-day="0"][data-p="4"]')
+    // Period 2 should have now at 8:50 (start of period 2)
+    let td = container.querySelector('td.lesson[data-day="0"][data-p="2"]')
     expect(td.classList.contains('now')).toBe(true)
     
-    // Period 3 should not have now
-    td = container.querySelector('td.lesson[data-day="0"][data-p="3"]')
+    // Period 1 should not have now
+    td = container.querySelector('td.lesson[data-day="0"][data-p="1"]')
     expect(td.classList.contains('now')).toBe(false)
     
     vi.useRealTimers()

@@ -205,13 +205,13 @@ describe('teaching progress in the timetable', () => {
 
   it('configures first-year progress once and schedules it independently', () => {
     const { container } = render(<App />)
-    let dialog = openSession(container, 0, 3)
+    let dialog = openSession(container, 3, 2)
     fireEvent.click(within(dialog).getByRole('button', { name: 'إعداد المنهج والتقدم' }))
     dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('دروس المنهج، درس في كل سطر'), { target: { value: 'درس أول | 4\nدرس ثان | 12\nدرس ثالث | 20' } })
     fireEvent.change(within(dialog).getByLabelText('الدرس الحالي'), { target: { value: '1' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ المنهج والتقدم' }))
-    dialog = openSession(container, 0, 3)
+    dialog = openSession(container, 3, 2)
     expect(within(dialog).getByRole('heading', { level: 3 }).textContent).toBe('درس ثان')
     fireEvent.click(within(dialog).getByRole('button', { name: 'تم تدريس الدرس' }))
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
