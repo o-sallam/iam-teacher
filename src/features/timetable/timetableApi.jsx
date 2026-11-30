@@ -6,7 +6,8 @@ export const PERIODS = [
   { n: 3, t: "9:40 – 10:30", r: [580, 630] },
   { n: 4, t: "10:30 – 11:20", r: [630, 680] },
   { brk: true, t: "11:20 – 11:40" },
-  { n: 5, t: "11:40 – 12:30", r: [700, 750] }
+  { n: 5, t: "11:40 – 12:30", r: [700, 750] },
+  { n: 6, t: "12:30 – 13:20", r: [750, 800] }
 ];
 
 export const TYPES = {
@@ -21,7 +22,8 @@ export const STAGES = {
   sec: { label: "ثانوي", grades: [10, 11] }
 };
 
-export const PROG = { t: "prog", s: "برمجة", c: "10/A", g: 10, st: "sec" };
+export const PROG = { t: "prog", s: "برمجة", c: "10/B", g: 10, st: "sec" };
+export const PROG_A = { t: "prog", s: "برمجة", c: "10/A", g: 10, st: "sec" };
 export const STR = { t: "str", s: "تشعيب", c: "11/A + 11/B", g: 11, st: "sec" };
 
 export function fin(c) {
@@ -30,11 +32,11 @@ export function fin(c) {
 
 // DATA[day][period number]
 export const DATA = [
-  { 1: STR, 2: fin("11/B") },
-  { 4: fin("11/A"), 5: STR },
-  { 3: STR },
+  { 1: STR, 2: fin("11/B"), 3: PROG },
+  { 5: STR, 6: PROG_A },
+  { 2: PROG_A, 3: STR, 4: fin("11/A") },
   { 1: STR, 2: PROG },
-  { 2: STR, 3: PROG }
+  { 2: STR }
 ];
 
 export function colorClass(it) {
