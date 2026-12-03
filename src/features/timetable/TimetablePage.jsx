@@ -1,185 +1,102 @@
 import React, { useState, useEffect } from 'react'
 import { useTimetable } from './useTimetable.js'
 import TimetableGrid from './TimetableGrid.jsx'
-import Button from '../../components/Button.jsx'
-import { TYPES, GRADE_NAMES, STAGES } from './timetableApi.jsx'
+import Select from '../../components/Select.jsx'
+import LessonForm from './LessonForm.jsx'
+import { TYPES, GRADE_NAMES, PERIODS } from './timetableApi.jsx'
 import { useTeachingProgress } from '../curriculum/useTeachingProgress.js'
-import { completeSession, deferSession, planWeek, undoSession } from '../curriculum/curriculum.js'
+import { completeSession, deferSession, planWeek, undoSession, sessionForItem } from '../curriculum/curriculum.js'
 import TeachingProgressPanel from '../curriculum/TeachingProgressPanel.jsx'
 import SessionDetails from '../curriculum/SessionDetails.jsx'
 import CourseManager from '../curriculum/CourseManager.jsx'
 import StorageNotice from '../curriculum/StorageNotice.jsx'
 
 function TimetablePage({ onSubtitleChange }) {
-  const { filter, setFilter, matches, chipCounts, today, currentPeriod, items, now } = useTimetable()
+  const { filter, setFilter, subject, setSubject, matches, chipCounts, today, currentPeriod, items, now, updateLesson, scheduleError, retryScheduleSave } = useTimetable()
   const { progress, update, storageError, retrySave } = useTeachingProgress()
   const [selectedKey, setSelectedKey] = useState(null)
   const [managingCourse, setManagingCourse] = useState(null)
-  // Always plan from the entire timetable, including classes hidden by a filter.
+  const [editMode, setEditMode] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [notice, setNotice] = useState('')
   const sessions = planWeek(items, progress.courses, now)
   const selectedSession = sessions.find(session => session.key === selectedKey)
-  const manageCourse = courseId => {
+  // Recorded dates remain protected even if a class was removed in an older version.
+  const lockedSlots = new Set()
+  for (let day = 0; day < 5; day++) for (let period = 1; period <= 6; period++) {
+    const { key } = sessionForItem({ day, period }, now)
+    if (Object.values(progress.courses).some(course => course.sessions[key])) lockedSlots.add(`${day}-${period}`)
+  }
+  const manageCourse = courseId => { setSelectedKey(null); setManagingCourse(courseId) }
+  useEffect(() => {
+    const month = now.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
+    onSubtitleChange?.(`${month} · ${items.length} حصة في الأسبوع`)
+  }, [items.length, onSubtitleChange, now])
+
+  const openEdit = item => {
+    if (!editMode) return
+    if (lockedSlots.has(`${item.day}-${item.period}`)) {
+      setNotice('هذه الحصة لها سجل تدريس. افتح تفاصيلها وتراجع عن التسجيل قبل تعديل موعدها أو بياناتها.')
+      return
+    }
     setSelectedKey(null)
-    setManagingCourse(courseId)
+    setEditing(items.find(original => original.id === item.id))
   }
-  const [subtitle, setSubtitle] = useState('')
-  const [empty, setEmpty] = useState(null)
-  const [dimmedItems, setDimmedItems] = useState(new Set())
-  
-  // Set subtitle
-  useEffect(() => {
-    try {
-      const now0 = new Date()
-      const month = now0.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }) + ' · '
-      const sub = month + items.length + ' حصة في الأسبوع'
-      setSubtitle(sub)
-      if (onSubtitleChange) onSubtitleChange(sub)
-    } catch (e) {
-      const sub = items.length + ' حصة في الأسبوع'
-      setSubtitle(sub)
-      if (onSubtitleChange) onSubtitleChange(sub)
+  const add = (day, period) => { if (!editMode) return; setNotice(''); setEditing({ day, period }) }
+  const addFirstFree = () => {
+    for (let day = 0; day < 5; day++) {
+      const period = PERIODS.find(p => !p.brk && !items.some(item => item.day === day && item.period === p.n) && !lockedSlots.has(`${day}-${p.n}`))
+      if (period) return add(day, period.n)
     }
-  }, [items, onSubtitleChange])
-  
-  // Apply filter and check for empty state
-  useEffect(() => {
-    const hits = items.filter(it => matches(it)).length
-    let emptyMsg = null
-    
-    if (filter.k !== 'all' && hits === 0) {
-      let what = ''
-      if (filter.k === 'grade') what = 'للصف ' + GRADE_NAMES[filter.v]
-      else if (filter.k === 'stage') what = 'للمرحلة ' + STAGES[filter.v].label
-      emptyMsg = (
-        <>
-          <span>لا توجد حصص {what} في جدولك الحالي.</span>
-          <Button className="link-btn" id="showAll" onClick={() => setFilter({ k: 'all', v: null })}>عرض الكل</Button>
-        </>
-      )
-    }
-    
-    setEmpty(emptyMsg)
-    
-    // Update dimmed items
-    const newDimmed = new Set()
-    items.forEach((it, idx) => {
-      if (!matches(it)) {
-        newDimmed.add(`${it.day}-${it.period}`)
-      }
-    })
-    setDimmedItems(newDimmed)
-  }, [filter, items, matches])
-  
-  const handleChipClick = (kind, v) => {
-    if (kind === 'all' || (filter.k === kind && filter.v === v)) {
-      setFilter({ k: 'all', v: null })
-    } else {
-      setFilter({ k: kind, v })
-    }
+    setNotice('الجدول ممتلئ. يمكنك تعديل موعد أي حصة من زر تعديل.')
   }
-  
-  const getChipPressed = (kind, v) => {
-    if (kind === 'all') return filter.k === 'all'
-    return filter.k === kind && String(filter.v) === String(v)
+  const save = lesson => {
+    if (!editMode) return 'افتح وضع تعديل الجدول أولًا.'
+    const original = items.find(item => item.id === lesson.id)
+    if (lockedSlots.has(`${lesson.day}-${lesson.period}`) || (original && lockedSlots.has(`${original.day}-${original.period}`))) return 'هذا الموعد مرتبط بسجل تدريس. تراجع عن التسجيل أولًا.'
+    const error = updateLesson(lesson)
+    if (!error) { setEditing(null); setNotice(original ? 'تم تعديل الحصة.' : 'تمت إضافة الحصة.') }
+    return error
   }
-  
-  let chipIndex = 0
-  const getDelay = () => {
-    const d = (0.12 + chipIndex++ * 0.04).toFixed(2) + 's'
-    return { '--d': d }
+  const move = (id, day, period) => {
+    if (!editMode) return
+    const item = items.find(item => item.id === id)
+    if (!item || (item.day === day && item.period === period)) return
+    const error = save({ ...item, day, period })
+    setNotice(error || 'تم نقل الحصة إلى الموعد الجديد.')
   }
-  
-  // Calculate total per grade for stages
-  const stageCounts = {}
-  Object.keys(STAGES).forEach(sk => {
-    const st = STAGES[sk]
-    let sum = 0
-    st.grades.forEach(g => {
-      sum += chipCounts[g] || 0
-    })
-    stageCounts[sk] = sum
-  })
-  
+  const dimmedItems = new Set(items.filter(item => !matches(item)).map(item => `${item.day}-${item.period}`))
+  const hits = items.filter(matches).length
+  const filtered = filter.k !== 'all' || subject !== 'all'
+
   return (
     <>
-      <TeachingProgressPanel courses={progress.courses} onManage={manageCourse} />
-      {!selectedSession && !managingCourse && <StorageNotice error={storageError} onRetry={retrySave} />}
-      <div className="filters" id="filters" aria-label="تصفية الجدول">
-        <div className="frow">
-          <span className="flabel">الصف</span>
-          <Button 
-            className="chip" 
-            data-k="all" 
-            data-v="" 
-            style={getDelay()}
-            aria-pressed={getChipPressed('all', null)}
-            onClick={() => handleChipClick('all', null)}
-          >
-            <span className="dot"></span>الكل
-          </Button>
-          
-          {Object.keys(STAGES).map(sk => (
-            <div className="fgrp" key={sk}>
-              <Button 
-                className={`chip t-${sk} stage-chip`} 
-                data-k="stage" 
-                data-v={sk}
-                style={getDelay()}
-                aria-pressed={getChipPressed('stage', sk)}
-                onClick={() => handleChipClick('stage', sk)}
-              >
-                <span className="dot"></span>{STAGES[sk].label}<span className="n">{stageCounts[sk]}</span>
-              </Button>
-              {STAGES[sk].grades.map(g => (
-                <Button 
-                  key={g}
-                  className={`chip t-${sk}`} 
-                  data-k="grade" 
-                  data-v={g}
-                  style={getDelay()}
-                  aria-pressed={getChipPressed('grade', g)}
-                  onClick={() => handleChipClick('grade', g)}
-                >
-                  <span className="dot"></span>{GRADE_NAMES[g]}<span className="n">{chipCounts[g]}</span>
-                </Button>
-              ))}
-            </div>
-          ))}
-        </div>
-        
-        <div className="frow">
-          <span className="flabel">المادة</span>
-          <div className="fgrp">
-            {Object.keys(TYPES).map(key => (
-              <Button 
-                key={key}
-                className={`chip ${TYPES[key].cls}`} 
-                data-k="type" 
-                data-v={key}
-                style={getDelay()}
-                aria-pressed={getChipPressed('type', key)}
-                onClick={() => handleChipClick('type', key)}
-              >
-                <span className="dot"></span>{TYPES[key].label}<span className="n">{chipCounts[key]}</span>
-              </Button>
-            ))}
+      <section className={`schedule-section ${editMode ? 'is-editing' : 'is-viewing'}`} aria-labelledby="schedule-title" dir="rtl">
+        <div className="schedule-heading">
+          <div><h2 id="schedule-title">الجدول الأسبوعي</h2><p>أسبوعك الدراسي، في مكان واحد.</p></div>
+          <div className="schedule-actions">
+            {editMode && <button type="button" className="action-button secondary-action add-class" onClick={addFirstFree}><span aria-hidden="true">+</span> إضافة حصة</button>}
+            <button type="button" className="action-button edit-mode-toggle" aria-pressed={editMode} onClick={() => { setEditMode(current => !current); setEditing(null); setNotice('') }}>{editMode ? 'تم التعديل' : 'تعديل الجدول'}</button>
           </div>
         </div>
-      </div>
-      
-      {empty && (
-        <div className="empty" id="empty" role="status">
-          {empty}
+        <div className="schedule-toolbar">
+          <div className="grade-filter" role="group" aria-label="تصفية حسب الصف">
+            <button type="button" className="filter-tab" aria-pressed={filter.k === 'all'} onClick={() => { setFilter({ k: 'all', v: null }); setSubject('all') }}>الكل</button>
+            {Object.entries(GRADE_NAMES).map(([grade, label]) => <button type="button" key={grade} className="filter-tab" aria-pressed={filter.k === 'grade' && filter.v === Number(grade)} onClick={() => setFilter({ k: 'grade', v: Number(grade) })}>{label}<span>{chipCounts[grade]}</span></button>)}
+          </div>
+          <label className="subject-filter">المادة<Select label="المادة" value={subject} onChange={setSubject} options={[{ value: 'all', label: 'كل المواد' }, ...Object.entries(TYPES).map(([value, type]) => ({ value, label: type.label }))]} /></label>
+          {filtered && <span className="filter-result" role="status">{hits} من {items.length} حصص</span>}
         </div>
-      )}
-      
-      <TimetableGrid 
-        items={sessions}
-        dimmedItems={dimmedItems} 
-        today={today} 
-        currentPeriod={currentPeriod}
-        onOpenSession={session => setSelectedKey(session.key)}
-      />
+        {filtered && hits === 0 && <div className="empty" role="status">لا توجد حصص تطابق اختيارك.<button type="button" className="text-action" onClick={() => { setFilter({ k: 'all', v: null }); setSubject('all') }}>عرض الكل</button></div>}
+        <TimetableGrid items={sessions} dimmedItems={dimmedItems} today={today} currentPeriod={currentPeriod}
+          editMode={editMode} onOpenSession={session => setSelectedKey(session.key)} onEdit={openEdit} onAdd={add} onMove={move} lockedSlots={lockedSlots} />
+        <div className="schedule-footer">{editMode ? <><span className="desktop-hint">وضع التعديل · اسحب الحصة إلى خانة فارغة لتغيير موعدها</span><span className="mobile-hint">وضع التعديل · اختر تعديل بجوار الحصة لتغيير الموعد</span><span>تُحفظ التغييرات تلقائيًا</span></> : <span>اضغط على الحصة لعرض تفاصيل الدرس</span>}</div>
+        {notice && <div className="schedule-notice" role="status"><span>{notice}</span><button type="button" aria-label="إخفاء الرسالة" onClick={() => setNotice('')}>×</button></div>}
+        {scheduleError && <div className="storage-error" role="alert"><span>{scheduleError}</span><button type="button" className="text-action" onClick={retryScheduleSave}>إعادة حفظ الجدول</button></div>}
+      </section>
+      <TeachingProgressPanel courses={progress.courses} onManage={manageCourse} />
+      {!selectedSession && !managingCourse && <StorageNotice error={storageError} onRetry={retrySave} />}
+      {editing && <LessonForm key={editing.id || `${editing.day}-${editing.period}`} lesson={editing} items={items} onSave={save} onClose={() => setEditing(null)} lockedSlots={lockedSlots} />}
       {selectedSession && progress.courses[selectedSession.courseId] && <SessionDetails
         key={selectedSession.key}
         session={selectedSession}

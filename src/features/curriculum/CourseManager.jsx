@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import Select from '../../components/Select.jsx'
 import Modal from '../../components/Modal.jsx'
 import { FIRST_YEAR, isPublicPdf, parseLessons, updateCurrentLesson } from './curriculum.js'
 import { CurriculumList, PdfAccess } from './CurriculumDetails.jsx'
@@ -30,10 +31,8 @@ function FirstYearSetup({ course, onSave }) {
       <textarea id="first-year-lessons" rows={7} value={text} onChange={event => { setText(event.target.value); setCurrentIndex(0) }} placeholder={'عنوان الدرس الأول | 4\nعنوان الدرس الثاني | 12'} aria-describedby="lesson-format" required />
       <small id="lesson-format">رقم الصفحة اختياري؛ أضفه بعد علامة |. أدخل عناوين المنهج الفعلية.</small>
       <label htmlFor="first-year-current">الدرس الحالي</label>
-      <select id="first-year-current" value={currentIndex} onChange={event => setCurrentIndex(Number(event.target.value))}>
-        {lessons.length ? lessons.map((lesson, i) => <option key={lesson.id} value={i}>{i + 1}. {lesson.title}</option>) : <option value={0}>أضف الدروس أولًا</option>}
-        {!!lessons.length && <option value={lessons.length}>اكتمل المنهج</option>}
-      </select>
+      <Select id="first-year-current" label="الدرس الحالي" value={currentIndex} onChange={setCurrentIndex}
+        options={lessons.length ? [...lessons.map((lesson, value) => ({ value, label: `${value + 1}. ${lesson.title}` })), { value: lessons.length, label: 'اكتمل المنهج' }] : [{ value: 0, label: 'أضف الدروس أولًا' }]} />
       <label htmlFor="first-year-pdf">اسم ملف PDF داخل public (اختياري)</label>
       <input id="first-year-pdf" dir="ltr" value={pdf} onChange={event => setPdf(event.target.value)} placeholder="First-Year.pdf" />
       <label htmlFor="first-year-offset">فرق صفحة PDF عن رقم الصفحة المطبوع</label>
@@ -65,10 +64,8 @@ export default function CourseManager({ courseId, course, update, onClose, stora
         <CurriculumList course={course} />
         <form className="course-form" onSubmit={changeProgress}>
           <label htmlFor="current-lesson-select">تعديل موضع التقدم</label>
-          <select id="current-lesson-select" value={currentIndex} onChange={event => { setCurrentIndex(Number(event.target.value)); setSaved(false) }}>
-            {course.lessons.map((lesson, i) => <option key={lesson.id} value={i}>{!lesson.id.startsWith('first-') ? `${lesson.id} · ` : ''}{lesson.title}</option>)}
-            <option value={course.lessons.length}>اكتمل المنهج</option>
-          </select>
+          <Select id="current-lesson-select" label="تعديل موضع التقدم" value={currentIndex} onChange={value => { setCurrentIndex(value); setSaved(false) }}
+            options={[...course.lessons.map((lesson, value) => ({ value, label: `${!lesson.id.startsWith('first-') ? `${lesson.id} · ` : ''}${lesson.title}` })), { value: course.lessons.length, label: 'اكتمل المنهج' }]} />
           <p className="plan-note">اختر الدرس الذي ستدرّسه الآن؛ تُحسب كل الدروس السابقة مكتملة. حفظ موضع جديد يمسح سجل حصص هذا المنهج ويعيد توزيع الدروس. استخدم «تم تدريس الدرس» داخل الحصة للتقدم المعتاد.</p>
           <button className="action-button secondary-action" type="submit" disabled={currentIndex === course.nextIndex}>حفظ موضع التقدم</button>
           {saved && <p role="status">تم تحديث التقدم وإعادة توزيع الدروس.</p>}

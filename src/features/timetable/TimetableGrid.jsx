@@ -1,11 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { DAYS, PERIODS, colorClass, body, getDates } from './timetableApi.jsx'
 
 function SessionSummary({ session }) {
   if (session.status === 'untracked') return null
   const label = session.status === 'completed' ? '✓ تم التدريس' : session.status === 'deferred' ? 'متابعة بالحصة التالية' : session.status === 'setup' ? 'إعداد المنهج' : session.status === 'finished' ? 'مراجعة' : 'الدرس المقترح'
-  return <span className={`slot-curriculum ${session.status === 'completed' ? 'slot-complete' : ''}`} dir="rtl">
-    {session.lesson && <span className="slot-lesson-title">{!session.lesson.id.startsWith('first-') && <bdi>{session.lesson.id} · </bdi>}{session.lesson.title}</span>}
+  return <span className={`slot-curriculum ${session.status === 'completed' ? 'slot-complete' : ''}`} dir="rtl" title={session.lesson?.title}>
     <span className="slot-status">{label}</span>
   </span>
 }
@@ -14,162 +13,72 @@ function sessionLabel(session) {
   return `${session.s}، ${session.c}، ${DAYS[session.day]}، الحصة ${session.period}، ${session.lesson?.title || (session.status === 'setup' ? 'إعداد المنهج' : 'عرض تفاصيل الحصة')}`
 }
 
-function TimetableGrid({ items, dimmedItems, today, currentPeriod, onOpenSession }) {
+export default function TimetableGrid({ items, dimmedItems, today, currentPeriod, onOpenSession, onEdit, onAdd, onMove, lockedSlots, editMode }) {
   const dates = getDates()
-  
-  // Build table
-  const renderTable = () => {
-    const colCounts = {}
-    let col = 0
-    
-    return (
-      <div className="board" dir="ltr">
-        <table id="tt">
-          <caption style={{ position: 'absolute', left: '-9999px' }}>الجدول الأسبوعي للمعلم عمر</caption>
-          <thead>
-            <tr>
-              <th className="day"></th>
-              {PERIODS.map((p, i) => {
-                if (p.brk) {
-                  col++
-                  return (
-                    <th key={i} className="brk">
-                      <span className="bl">استراحة</span>
-                      <span className="tm">{p.t}</span>
-                    </th>
-                  )
-                }
-                col++
-                return (
-                  <th key={i}>
-                    <span className="pn">{p.n}</span>
-                    <span className="tm">{p.t}</span>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {DAYS.map((d, i) => (
-              <tr key={i}>
-                <th className={`day ${today === i ? 'today' : ''}`} scope="row" data-day={i}>
-                  <span className="dn">{d}</span>
-                  <span className="dd">{dates[i]}</span>
-                </th>
-                {(() => {
-                  let colNum = 0
-                  return PERIODS.map((p, pIdx) => {
-                    colNum++
-                    if (p.brk) {
-                      if (i === 0) {
-                        return <td key={pIdx} className="brk" rowSpan={5}></td>
-                      }
-                      return null
-                    }
-                    
-                    const it = items.find(item => item.day === i && item.period === p.n)
-                    const delay = (0.12 + i * 0.06 + colNum * 0.05).toFixed(2) + 's'
-                    const key = `${i}-${p.n}`
-                    const isDimmed = dimmedItems.has(key)
-                    const isNow = currentPeriod === p.n && today === i
-                    
-                    if (!it) {
-                      return (
-                        <td key={pIdx} className="free" style={{ '--d': delay }}>
-                        </td>
-                      )
-                    }
-                    
-                    const cls = colorClass(it)
-                    
-                    return (
-                      <td 
-                        key={pIdx} 
-                        className={`lesson ${cls} ${isNow ? 'now' : ''}`} 
-                        data-day={i} 
-                        data-p={p.n}
-                        style={{ '--d': delay }}
-                      >
-                        <i className="live" title="الآن"></i>
-                        {it.courseId ? <button type="button" className={`slot session-button ${isDimmed ? 'dim' : ''}`} aria-label={sessionLabel(it)} onClick={() => onOpenSession(it)}>
-                          {body(it)}
-                          <SessionSummary session={it} />
-                        </button> : <div className={`slot ${isDimmed ? 'dim' : ''}`}>{body(it)}</div>}
-                      </td>
-                    )
-                  })
-                })()}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
+  const [dragging, setDragging] = useState(null)
+  const [over, setOver] = useState(null)
+  const locked = item => lockedSlots.has(`${item.day}-${item.period}`)
+  const dragStart = (event, item) => {
+    if (!editMode || locked(item)) { event.preventDefault(); return }
+    event.dataTransfer.setData('application/x-teacher-class', item.id)
+    event.dataTransfer.effectAllowed = 'move'
+    setDragging(item.id)
   }
-  
-  // Build mobile day cards
-  const renderMobileCards = () => {
-    return (
-      <div className="days" id="days">
-        {DAYS.map((d, i) => {
-          const dayItems = items.filter(it => it.day === i)
-          const delay = (0.08 + i * 0.07).toFixed(2) + 's'
-          const isToday = today === i
-          
-          return (
-            <section 
-              key={i} 
-              className={`day-card ${isToday ? 'today' : ''}`} 
-              data-day={i}
-              style={{ '--d': delay }}
-            >
-              <h2>
-                <span className="dd">{dates[i]}</span>
-                {d}
-                {isToday && <span className="tag">اليوم</span>}
-                <span className="count">{dayItems.length} حصص</span>
-              </h2>
-              <ul>
-                {dayItems.map((it, idx) => {
-                  const p = PERIODS.find(p => !p.brk && p.n === it.period)
-                  const key = `${i}-${it.period}`
-                  const isDimmed = dimmedItems.has(key)
-                  const isNow = currentPeriod === it.period && today === i
-                  
-                  return (
-                    <li 
-                      key={idx}
-                      className={`row ${colorClass(it)} ${isNow ? 'now' : ''}`}
-                      data-day={i}
-                      data-p={it.period}
-                    >
-                      <i className="live" title="الآن"></i>
-                      {it.courseId && <button type="button" className="mobile-session-button" aria-label={sessionLabel(it)} onClick={() => onOpenSession(it)} />}
-                      <div className="when">
-                        <b>{it.period}</b>
-                        <span>{p ? p.t : ''}</span>
-                      </div>
-                      <div className={`what ${isDimmed ? 'dim' : ''}`}>
-                        {body(it)}
-                        <SessionSummary session={it} />
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )
-        })}
-      </div>
-    )
+  const drop = (event, day, period) => {
+    if (!editMode) return
+    event.preventDefault()
+    const id = event.dataTransfer.getData('application/x-teacher-class')
+    if (id) onMove(id, day, period)
+    setDragging(null)
+    setOver(null)
   }
-  
-  return (
-    <>
-      {renderTable()}
-      {renderMobileCards()}
-    </>
-  )
+  const editButton = item => <button type="button" className="slot-edit" aria-label={`تعديل أو نقل ${item.s} ${item.c} ${DAYS[item.day]} الحصة ${item.period}`} title={locked(item) ? 'تراجع عن تسجيل الحصة قبل تعديلها' : 'تعديل أو نقل الحصة'} onClick={() => onEdit(item)}>تعديل</button>
+  return <>
+    <div className={`board ${dragging ? 'is-dragging' : ''}`} dir="ltr">
+      <table id="tt">
+        <caption className="sr-only">الجدول الأسبوعي للمعلم عمر</caption>
+        <thead><tr><th className="day"><span className="tm">اليوم / الحصة</span></th>{PERIODS.map((p, index) => p.brk
+          ? <th key={index} className="brk"><span className="bl">استراحة</span><span className="tm">{p.t}</span></th>
+          : <th scope="col" key={index}><span className="pn">{p.n}</span><span className="tm">{p.t}</span></th>)}</tr></thead>
+        <tbody>{DAYS.map((day, dayIndex) => <tr key={day}>
+          <th className={`day ${today === dayIndex ? 'today' : ''}`} scope="row" data-day={dayIndex}><span className="dn">{day}</span><span className="dd">{dates[dayIndex]}</span></th>
+          {PERIODS.map((p, index) => {
+            if (p.brk) return dayIndex === 0 ? <td key={index} className="brk" rowSpan={5}><span className="break-label">استراحة</span></td> : null
+            const item = items.find(item => item.day === dayIndex && item.period === p.n)
+            const key = `${dayIndex}-${p.n}`
+            const dimmed = dimmedItems.has(key)
+            const isNow = currentPeriod === p.n && today === dayIndex
+            return <td key={index} data-day={dayIndex} data-p={p.n}
+              className={`${item ? `lesson ${colorClass(item)}` : 'free'} ${isNow && item ? 'now' : ''} ${over === key ? 'drop-over' : ''} ${item?.id === dragging ? 'drag-source' : ''}`}
+              onDragOver={event => { if (editMode && dragging) { event.preventDefault(); event.dataTransfer.dropEffect = item || lockedSlots.has(key) ? 'none' : 'move'; setOver(key) } }}
+              onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(null) }}
+              onDrop={event => drop(event, dayIndex, p.n)}>
+              {item ? <>
+                <i className="live" title="الآن" />
+                <div className={`class-card ${dimmed ? 'dim' : ''}`} draggable={editMode && !locked(item)} onDragStart={event => dragStart(event, item)} onDragEnd={() => { setDragging(null); setOver(null) }}>
+                  {item.courseId || editMode ? <button type="button" className="slot session-button" aria-label={sessionLabel(item)} onClick={() => item.courseId ? onOpenSession(item) : onEdit(item)}>{body(item)}<SessionSummary session={item} /></button> : <div className="slot">{body(item)}</div>}
+                  {editMode && <div className="slot-tools"><span className="drag-grip" aria-hidden="true">⠿</span>{editButton(item)}</div>}
+                </div>
+              </> : editMode && <button type="button" className="add-slot" aria-label={`إضافة حصة ${day} الحصة ${p.n}`} onClick={() => onAdd(dayIndex, p.n)}><span aria-hidden="true">+</span><span className="add-slot-label">إضافة حصة</span></button>}
+            </td>
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className="days" id="days">{DAYS.map((day, dayIndex) => {
+      const dayItems = items.filter(item => item.day === dayIndex).sort((a, b) => a.period - b.period)
+      const firstFree = PERIODS.find(p => !p.brk && !items.some(item => item.day === dayIndex && item.period === p.n) && !lockedSlots.has(`${dayIndex}-${p.n}`))
+      return <section key={day} className={`day-card ${today === dayIndex ? 'today' : ''}`} data-day={dayIndex}>
+        <h2><span className="dd">{dates[dayIndex]}</span>{day}{today === dayIndex && <span className="tag">اليوم</span>}<span className="count">{dayItems.length} حصص</span></h2>
+        <ul>{dayItems.map(item => <li key={item.id} className={`row ${colorClass(item)} ${currentPeriod === item.period && today === dayIndex ? 'now' : ''}`} data-day={dayIndex} data-p={item.period}>
+          <i className="live" title="الآن" />
+          {(item.courseId || editMode) && <button type="button" className="mobile-session-button" aria-label={sessionLabel(item)} onClick={() => item.courseId ? onOpenSession(item) : onEdit(item)} />}
+          <div className="when"><b>{item.period}</b><span>{PERIODS.find(p => p.n === item.period)?.t}</span></div>
+          <div className={`what ${dimmedItems.has(`${dayIndex}-${item.period}`) ? 'dim' : ''}`}>{body(item)}<SessionSummary session={item} /></div>
+          {editMode && editButton(item)}
+        </li>)}</ul>
+        {editMode && firstFree && <button type="button" className="day-add" onClick={() => onAdd(dayIndex, firstFree.n)}>+ إضافة حصة</button>}
+      </section>
+    })}</div>
+  </>
 }
-
-export default TimetableGrid

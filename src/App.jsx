@@ -16,13 +16,14 @@ function App() {
     const day = new Date().getDay()
     if (day > 4) return
     
-    const card = document.querySelector(`.day-card[data-day='${day}']`)
+    const mobileCard = document.querySelector(`.day-card[data-day='${day}']`)
+    const card = mobileCard && mobileCard.offsetParent !== null ? mobileCard : document.querySelector(`th.day[data-day='${day}']`)
     if (card && card.offsetParent !== null) {
       card.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
     
     // Bump animation
-    const ddElements = document.querySelectorAll(`.day-card[data-day='${day}'] .dd`)
+    const ddElements = document.querySelectorAll(`.day-card[data-day='${day}'] .dd, th.day[data-day='${day}'] .dd`)
     ddElements.forEach(el => {
       el.classList.remove('bump')
       void el.offsetWidth

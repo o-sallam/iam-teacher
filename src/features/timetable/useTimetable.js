@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import { DATA, PERIODS, GRADE_NAMES, STAGES } from './timetableApi.jsx'
+import { PERIODS, GRADE_NAMES, STAGES } from './timetableApi.jsx'
+
+import { readSchedule, saveLesson, SCHEDULE_KEY } from './schedule.js'
 
 // Count items per grade and type
 function countItems(items) {
@@ -16,30 +18,29 @@ function countItems(items) {
 
 export function useTimetable() {
   const [filter, setFilter] = useState({ k: 'all', v: null })
-  const [items, setItems] = useState([])
+  const [initial] = useState(readSchedule)
+  const [items, setItems] = useState(initial.items)
+  const [scheduleError, setScheduleError] = useState(initial.error)
+  const [subject, setSubject] = useState('all')
+
+  const persist = next => {
+    try {
+      localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next))
+      setScheduleError('')
+    } catch {
+      setScheduleError('تعذر حفظ الجدول على هذا الجهاز. تغييراتك ظاهرة الآن فقط؛ أعد محاولة الحفظ قبل إغلاق الصفحة.')
+    }
+  }
+  const updateLesson = lesson => {
+    const result = saveLesson(items, lesson)
+    if (result.error) return result.error
+    setItems(result.items)
+    persist(result.items)
+    return ''
+  }
   const [today, setToday] = useState(null)
   const [currentPeriod, setCurrentPeriod] = useState(null)
-  const [weekDates, setWeekDates] = useState([])
   const [now, setNow] = useState(() => new Date())
-  
-  // Initialize items from DATA
-  useEffect(() => {
-    const allItems = []
-    DATA.forEach((dayData, dayIndex) => {
-      Object.keys(dayData).forEach(periodNum => {
-        allItems.push({ ...dayData[periodNum], day: dayIndex, period: parseInt(periodNum, 10) })
-      })
-    })
-    setItems(allItems)
-    
-    // Get week dates
-    const now0 = new Date()
-    const dates = []
-    for (let i = 0; i < 5; i++) {
-      dates.push(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate() - now0.getDay() + i).getDate())
-    }
-    setWeekDates(dates)
-  }, [])
   
   // Update today/current period every 60 seconds
   useEffect(() => {
@@ -66,11 +67,12 @@ export function useTimetable() {
   }, [])
   
   const matches = useCallback((it) => {
+    if (subject !== 'all' && it.t !== subject) return false
     if (filter.k === 'all') return true
     if (filter.k === 'grade') return it.g === filter.v
     if (filter.k === 'stage') return it.st === filter.v
     return it.t === filter.v
-  }, [filter])
+  }, [filter, subject])
   
   const counts = countItems(items)
   
@@ -85,13 +87,14 @@ export function useTimetable() {
   }
   
   return {
+    subject, setSubject, updateLesson, scheduleError, retryScheduleSave: () => persist(items),
     filter,
     setFilter,
     matches,
     chipCounts,
     today,
     currentPeriod,
-    weekDates,
+    weekDates: Array.from({ length: 5 }, (_, day) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + day).getDate()),
     items,
     now
   }

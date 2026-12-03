@@ -205,20 +205,23 @@ describe('teaching progress in the timetable', () => {
 
   it('configures first-year progress once and schedules it independently', () => {
     const { container } = render(<App />)
-    let dialog = openSession(container, 3, 2)
+    const firstYearSessions = planWeek(items, createDefaultProgress().courses, sunday).filter(item => item.courseId === FIRST_YEAR)
+    const [first, second] = firstYearSessions
+    let dialog = openSession(container, first.day, first.period)
     fireEvent.click(within(dialog).getByRole('button', { name: 'إعداد المنهج والتقدم' }))
     dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('دروس المنهج، درس في كل سطر'), { target: { value: 'درس أول | 4\nدرس ثان | 12\nدرس ثالث | 20' } })
-    fireEvent.change(within(dialog).getByLabelText('الدرس الحالي'), { target: { value: '1' } })
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'الدرس الحالي' }))
+    fireEvent.click(within(dialog).getByRole('option', { name: '2. درس ثان' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ المنهج والتقدم' }))
-    dialog = openSession(container, 3, 2)
+    dialog = openSession(container, first.day, first.period)
     expect(within(dialog).getByRole('heading', { level: 3 }).textContent).toBe('درس ثان')
     fireEvent.click(within(dialog).getByRole('button', { name: 'تم تدريس الدرس' }))
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
     expect(saved.courses[FIRST_YEAR].nextIndex).toBe(2)
     expect(saved.courses[SECOND_YEAR].nextIndex).toBe(8)
     fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق' }))
-    dialog = openSession(container, 4, 3)
+    dialog = openSession(container, second.day, second.period)
     expect(within(dialog).getByRole('heading', { level: 3 }).textContent).toBe('درس ثالث')
   })
 

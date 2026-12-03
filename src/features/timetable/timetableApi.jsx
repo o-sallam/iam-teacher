@@ -33,10 +33,10 @@ export function fin(c) {
 // DATA[day][period number]
 export const DATA = [
   { 1: STR, 2: fin("11/B"), 3: PROG },
-  { 5: STR, 6: PROG_A },
-  { 2: PROG_A, 3: STR, 4: fin("11/A") },
-  { 1: STR, 2: PROG },
-  { 2: STR }
+  { 2: fin("11/A"), 5: STR, 6: PROG_A },
+  { 3: STR },
+  { 1: STR, 2: PROG_A },
+  { 1: STR, 2: PROG }
 ];
 
 export function colorClass(it) {
