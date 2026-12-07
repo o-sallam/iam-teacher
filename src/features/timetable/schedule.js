@@ -1,6 +1,7 @@
 import { DATA, TYPES, GRADE_NAMES } from './timetableApi.jsx'
 
 export const SCHEDULE_KEY = 'iam-teacher.schedule.v1'
+export const SCHEDULE_API = `${import.meta.env.VITE_API_URL || ''}/api/schedule`
 export const defaultSchedule = () => DATA.flatMap((day, dayIndex) => Object.entries(day).map(([period, item]) => ({
   ...item, id: `initial-${dayIndex}-${period}`, day: dayIndex, period: Number(period),
 })))
@@ -31,6 +32,25 @@ export function readSchedule() {
   } catch {
     return { items: defaultSchedule(), error: 'تعذر قراءة الجدول المحفوظ. يظهر الجدول الأساسي؛ لن يُستبدل المحفوظ إلا عند حفظ تغيير جديد.' }
   }
+}
+
+export async function fetchSharedSchedule() {
+  if (typeof fetch !== 'function') return null
+  const response = await fetch(SCHEDULE_API, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`Shared schedule request failed: ${response.status}`)
+  const payload = await response.json()
+  if (!validateSchedule(payload.items)) throw new Error('Invalid shared schedule')
+  return payload.items
+}
+
+export async function saveSharedSchedule(items) {
+  if (typeof fetch !== 'function') return
+  const response = await fetch(SCHEDULE_API, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  })
+  if (!response.ok) throw new Error(`Shared schedule save failed: ${response.status}`)
 }
 
 export function saveLesson(items, lesson) {

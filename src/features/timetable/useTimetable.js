@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { PERIODS, GRADE_NAMES, STAGES } from './timetableApi.jsx'
 
-import { readSchedule, saveLesson, SCHEDULE_KEY } from './schedule.js'
+import { fetchSharedSchedule, readSchedule, saveLesson, saveSharedSchedule, SCHEDULE_KEY } from './schedule.js'
 
 // Count items per grade and type
 function countItems(items) {
@@ -23,10 +23,26 @@ export function useTimetable() {
   const [scheduleError, setScheduleError] = useState(initial.error)
   const [subject, setSubject] = useState('all')
 
+  const syncSharedSchedule = useCallback(async () => {
+    try {
+      const sharedItems = await fetchSharedSchedule()
+      if (sharedItems) {
+        setItems(sharedItems)
+        localStorage.setItem(SCHEDULE_KEY, JSON.stringify(sharedItems))
+        setScheduleError('')
+      }
+    } catch {
+      // Static hosting has no API; localStorage remains the offline fallback.
+    }
+  }, [])
+
+  useEffect(() => { syncSharedSchedule() }, [syncSharedSchedule])
+
   const persist = next => {
     try {
       localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next))
       setScheduleError('')
+      saveSharedSchedule(next).catch(() => {})
     } catch {
       setScheduleError('تعذر حفظ الجدول على هذا الجهاز. تغييراتك ظاهرة الآن فقط؛ أعد محاولة الحفظ قبل إغلاق الصفحة.')
     }

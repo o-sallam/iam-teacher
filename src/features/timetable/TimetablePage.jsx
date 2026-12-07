@@ -68,6 +68,7 @@ function TimetablePage({ onSubtitleChange }) {
   const dimmedItems = new Set(items.filter(item => !matches(item)).map(item => `${item.day}-${item.period}`))
   const hits = items.filter(matches).length
   const filtered = filter.k !== 'all' || subject !== 'all'
+  const exportPdf = () => window.print()
 
   return (
     <>
@@ -75,6 +76,7 @@ function TimetablePage({ onSubtitleChange }) {
         <div className="schedule-heading">
           <div><h2 id="schedule-title">الجدول الأسبوعي</h2><p>أسبوعك الدراسي، في مكان واحد.</p></div>
           <div className="schedule-actions">
+            <button type="button" className="action-button pdf-action" onClick={exportPdf}>حفظ PDF</button>
             {editMode && <button type="button" className="action-button secondary-action add-class" onClick={addFirstFree}><span aria-hidden="true">+</span> إضافة حصة</button>}
             <button type="button" className="action-button edit-mode-toggle" aria-pressed={editMode} onClick={() => { setEditMode(current => !current); setEditing(null); setNotice('') }}>{editMode ? 'تم التعديل' : 'تعديل الجدول'}</button>
           </div>

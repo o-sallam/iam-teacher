@@ -38,7 +38,7 @@ export default function LessonForm({ lesson, items, onSave, onClose, lockedSlots
         }} options={DAYS.map((label, value) => ({ value, label }))} /></label>
         <label>الحصة والوقت<Select label="الحصة والوقت" value={values.period} onChange={changeSelect('period')} options={PERIODS.filter(p => !p.brk).map(p => ({ value: p.n, label: `${p.n} · ${p.t}${occupied(values.day, p.n) ? ' · مشغول' : ''}`, disabled: occupied(values.day, p.n) }))} /></label>
       </div>
-      <p className="plan-note">يتكرر هذا الموعد أسبوعيًا. تُحفظ تغييرات الجدول على هذا الجهاز.</p>
+      <p className="plan-note">يتكرر هذا الموعد أسبوعيًا. تُحفظ التغييرات تلقائيًا في ملف الجدول المشترك.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions form-actions">
         <button className="action-button" type="submit">{editing ? 'حفظ التغييرات' : 'إضافة الحصة'}</button>

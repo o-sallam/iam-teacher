@@ -36,7 +36,7 @@ export default function TimetableGrid({ items, dimmedItems, today, currentPeriod
   return <>
     <div className={`board ${dragging ? 'is-dragging' : ''}`} dir="ltr">
       <table id="tt">
-        <caption className="sr-only">الجدول الأسبوعي للمعلم عمر</caption>
+        <caption className="print-title">الجدول الأسبوعي — أ/ عمر</caption>
         <thead><tr><th className="day"><span className="tm">اليوم / الحصة</span></th>{PERIODS.map((p, index) => p.brk
           ? <th key={index} className="brk"><span className="bl">استراحة</span><span className="tm">{p.t}</span></th>
           : <th scope="col" key={index}><span className="pn">{p.n}</span><span className="tm">{p.t}</span></th>)}</tr></thead>

@@ -1,0 +1,16 @@
+{
+  "items": [
+    { "t": "str", "s": "تشعيب", "c": "11/A + 11/B", "g": 11, "st": "sec", "id": "initial-0-1", "day": 0, "period": 1 },
+    { "t": "fin", "s": "ثقافة مالية", "c": "11/B", "g": 11, "st": "sec", "id": "initial-0-2", "day": 0, "period": 2 },
+    { "t": "prog", "s": "برمجة", "c": "10/B", "g": 10, "st": "sec", "id": "initial-0-3", "day": 0, "period": 3 },
+    { "t": "fin", "s": "ثقافة مالية", "c": "11/A", "g": 11, "st": "sec", "id": "initial-1-2", "day": 1, "period": 2 },
+    { "t": "str", "s": "تشعيب", "c": "11/A + 11/B", "g": 11, "st": "sec", "id": "initial-1-5", "day": 1, "period": 5 },
+    { "t": "prog", "s": "برمجة", "c": "10/A", "g": 10, "st": "sec", "id": "initial-1-6", "day": 1, "period": 6 },
+    { "t": "str", "s": "تشعيب", "c": "11/A + 11/B", "g": 11, "st": "sec", "id": "initial-2-3", "day": 2, "period": 3 },
+    { "t": "str", "s": "تشعيب", "c": "11/A + 11/B", "g": 11, "st": "sec", "id": "initial-3-1", "day": 3, "period": 1 },
+    { "t": "prog", "s": "برمجة", "c": "10/A", "g": 10, "st": "sec", "id": "initial-3-2", "day": 3, "period": 2 },
+    { "t": "str", "s": "تشعيب", "c": "11/A + 11/B", "g": 11, "st": "sec", "id": "initial-4-1", "day": 4, "period": 1 },
+    { "t": "prog", "s": "برمجة", "c": "10/B", "g": 10, "st": "sec", "id": "initial-4-2", "day": 4, "period": 2 }
+  ],
+  "updatedAt": null
+}
